@@ -672,7 +672,33 @@ struct PointLight
 	char pad;
 };
 
-PointLight *pointLights = (PointLight*)0xC3F0E0;
+/* CPointLights::aLights is at 0xC3F0E0, but limit adjusters (open_limit_adjuster,
+ * fastman92's) can move the array and relocate the game's references to it.
+ * Read the base through one of those references, the operand of the instruction
+ * at 0x700985 in CPointLights::RenderFogEffect (the function our fog colour hook
+ * below is called from), so we follow a moved array (upstream PR #43). If that
+ * operand still points into the original array we use the original address, so
+ * an unmodified game behaves exactly as before. */
+#define POINTLIGHTS_REF (0x700985 + 2)
+static uintptr_t pointLightsRefOffset;	// which member the operand addresses, learned at startup (0 expected)
+static void
+InitPointLightsRef(void)
+{
+	uintptr_t ref = *(uintptr_t*)POINTLIGHTS_REF;
+	if(ref - 0xC3F0E0 < sizeof(PointLight))
+		pointLightsRefOffset = ref - 0xC3F0E0;
+}
+static PointLight*
+GetPointLights(void)
+{
+	uintptr_t ref = *(uintptr_t*)POINTLIGHTS_REF;
+	if(ref - 0xC3F0E0 < sizeof(PointLight))
+		return (PointLight*)0xC3F0E0;
+	return (PointLight*)(ref - pointLightsRefOffset);
+}
+
+// Lets limit adjusters know that arrays moved by them are fine
+extern "C" __declspec(dllexport) int SkyGfx_FollowsMovedArrays(void) { return 1; }
 
 WRAPPER void
 CSprite__RenderBufferedOneXLUSprite_Rotate_Aspect_orig(float x, float y, float z, float a4, float a5, RwUInt8 r, RwUInt8 g, RwUInt8 b, RwInt16 f, int a10, float a11, RwUInt8 alpha) { EAXJMP(0x70E780); }
@@ -688,6 +714,7 @@ CSprite__RenderBufferedOneXLUSprite_Rotate_Aspect(float x, float y, float z, flo
 	float mult = *(float*)(stkp + 0x48);
 	currentLight /= sizeof(PointLight);
 
+	PointLight *pointLights = GetPointLights();
 	float add = pointLights[currentLight].fogType == 1 ? 0.0f : 16.0f;
 	r = mult*pointLights[currentLight].color[0]+add;
 	g = mult*pointLights[currentLight].color[1]+add;
@@ -1542,6 +1569,7 @@ DllMain(HINSTANCE hInst, DWORD reason, LPVOID)
 		   *(DWORD*)DynBaseAddress(0x8245BC) == 0x94BF)
 			return FALSE;
 		dllModule = hInst;
+		InitPointLightsRef();
 
 		if(GetAsyncKeyState(VK_F8) & 0x8000){
 			AllocConsole();
