@@ -1,0 +1,9 @@
+# build outputs and third-party downloads (never committed)
+/build/
+/out/
+/upstream/
+/third_party/
+/official/
+# msvc-wine files copied in by build.sh at image-build time
+/docker/msvc/*
+!/docker/msvc/Dockerfile
