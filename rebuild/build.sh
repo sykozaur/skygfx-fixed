@@ -7,6 +7,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 # usage: ./build.sh            -> builds tag v4.2b (= master) into out/skygfx.asi
 #        ./build.sh <commit>   -> builds that upstream commit into out/skygfx-<short>.asi
+#        <commit> can be any commit-ish of $UPSTREAM_DIR (e.g. a branch of the skygfx-fixed fork);
+#        OUT_NAME=<file> sets the output name under out/ (default as above)
 V42B_COMMIT=926616a3f31deaf0d300b3752383314db28994f0       # tag v4.2b (master), 2020-06-06
 UPSTREAM_COMMIT=${1:-$V42B_COMMIT}
 IMAGE=lh-msvc-wine:vs16
@@ -49,7 +51,8 @@ cp scripts/build-inner.sh build/
 # 5. compile shaders, resources, C++ and link inside the container
 docker run --rm -v "$ROOT/build:/w" -v "$ROOT/third_party/dxsdk/fxc64:/fxc:ro" -w /w "$IMAGE" bash /w/build-inner.sh
 
-if [ "$UPSTREAM_COMMIT" = "$V42B_COMMIT" ]; then OUT=out/skygfx.asi; else OUT=out/skygfx-${UPSTREAM_COMMIT:0:7}.asi; fi
+if [ -n "${OUT_NAME:-}" ]; then OUT=out/$OUT_NAME
+elif [ "$UPSTREAM_COMMIT" = "$V42B_COMMIT" ]; then OUT=out/skygfx.asi; else OUT=out/skygfx-${UPSTREAM_COMMIT:0:7}.asi; fi
 cp build/out/skygfx.dll "$OUT"
 sha256sum "$OUT"
 ls -l "$OUT"

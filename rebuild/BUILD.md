@@ -63,18 +63,22 @@ headers) and `<string>/<utility>` (VS2015 STL transitive includes that VS2019 dr
 
 ## Official binary ≠ tag v4.2b
 
-The official `skygfx.asi` is dated 2020-04-30, older than the v4.2b commit (2020-06-06). It still
-contains the `0x49F01F` "prt_blood" water-drop hook that 926616a removed, so it was built from ~988fc5f
-plus the uncommitted envCarVS change. Hence `out/skygfx.asi` (v4.2b) differs from the official in exactly
-those two commits' ways: (1) no screen blood/water drops from the 0x49F01F particle (wood hits),
-(2) building pipes no longer crash on MatFX UV-transform materials without matrices.
-`out/skygfx-988fc5f.asi` is the closest match to the official binary for A/B tests.
+The official `skygfx.asi` is dated 2020-04-30, older than the v4.2b commit (2020-06-06). Compared
+instruction by instruction with the official **4.2a** binary (`SkyGfx_SA_4.2a.zip`, built from 988fc5f),
+the only code difference is the NULL UV-matrix check in the three building pipe callbacks, i.e. the
+buildingPipe.cpp half of 926616a (= upstream PR #20); all 28 shader blobs, the inis and the other files of
+the two zips are identical (so the extra `oT3` in envCarVS was already in 4.2a). The `0x49F01F`
+"prt_blood" water-drop hook that 926616a removed is still there. Hence `out/skygfx.asi` (v4.2b) differs
+from the official only in (1) no screen blood/water drops from the 0x49F01F particle (wood hits).
+`out/skygfx-988fc5f.asi` is the closest match to the official 4.2a binary for A/B tests.
 
 ## Build
 
 ```
 ./build.sh            # v4.2b -> out/skygfx.asi
 ./build.sh 988fc5f    # any upstream commit -> out/skygfx-<short>.asi
+# a branch/commit of the skygfx-fixed fork, named output:
+UPSTREAM_DIR=/path/to/skygfx-fixed OUT_NAME=skygfx-fixes.asi ./build.sh origin/fixes
 # inside the skygfx-fixed repo checkout: cd rebuild && UPSTREAM_DIR=.. ./build.sh
 ```
 Needs docker + git + curl. First run builds the MSVC image (~2 GB download) and fetches the DirectX SDK
