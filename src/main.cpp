@@ -301,6 +301,12 @@ grassRenderCallback(RpAtomic *atomic)
 	return ret;
 }
 
+// RxPipeline::pluginId of RW's own pipelines (= plugin chunk IDs, rwVENDORID_CRITERIONWORLD)
+enum {
+	PIPEPLUGIN_SKIN = 0x116,	// rwID_SKINPLUGIN: skin pipelines (generic one is skinPipe)
+	PIPEPLUGIN_MATFX = 0x120,	// rwID_MATERIALEFFECTSPLUGIN: MatFX atomic pipeline
+};
+
 RpAtomic*
 myDefaultCallback(RpAtomic *atomic)
 {
@@ -317,6 +323,17 @@ myDefaultCallback(RpAtomic *atomic)
 			dodual = 1;
 	}else if(pipe == skinPipe && config->dualPassPed)
 		dodual = 1;
+	else if(pipe->pluginId == PIPEPLUGIN_MATFX || pipe->pluginId == PIPEPLUGIN_SKIN){
+		/* Issue #26/#40: models exported with material effects (very common
+		 * for custom maps, also peds/weapons) have RW's MatFX (or skin+MatFX)
+		 * pipeline attached instead of the default one, so they never got the
+		 * dual pass. Treat them like the default/ped pipeline they replace.
+		 * Our own building and vehicle pipelines do the dual pass per mesh
+		 * and have different plugin IDs, so they are not affected. */
+		RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, (void*)&zwrite);
+		if(zwrite && (pipe->pluginId == PIPEPLUGIN_SKIN ? config->dualPassPed : config->dualPassDefault))
+			dodual = 1;
+	}
 	if(dodual){
 		RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTION, (void*)&alphatest);
 		RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void*)&alpharef);
@@ -920,8 +937,8 @@ readIni(int n)
 	c->keys[0] = readhex(cfg.get("SkyGfx", "keySwitch", "0x0").c_str());
 	c->keys[1] = readhex(cfg.get("SkyGfx", "keyReload", "0x0").c_str());
 
-	config->ps2ModulateGlobal = readint(cfg.get("SkyGfx", "ps2Modulate", ""), 0);
-	config->dualPassGlobal = readint(cfg.get("SkyGfx", "dualPass", ""), 0);
+	c->ps2ModulateGlobal = readint(cfg.get("SkyGfx", "ps2Modulate", ""), 0);
+	c->dualPassGlobal = readint(cfg.get("SkyGfx", "dualPass", ""), 0);
 
 	static StrAssoc buildPipeMap[] = {
 		{"PS2",     BUILDING_PS2},
@@ -936,8 +953,8 @@ readIni(int n)
 	}
 	c->detailMaps = readint(cfg.get("SkyGfx", "detailMaps", ""), 0);
 
-	c->ps2ModulateBuilding = readint(cfg.get("SkyGfx", "ps2ModulateBuilding", ""), config->ps2ModulateGlobal);
-	c->dualPassBuilding = readint(cfg.get("SkyGfx", "dualPassBuilding", ""), config->dualPassGlobal);
+	c->ps2ModulateBuilding = readint(cfg.get("SkyGfx", "ps2ModulateBuilding", ""), c->ps2ModulateGlobal);
+	c->dualPassBuilding = readint(cfg.get("SkyGfx", "dualPassBuilding", ""), c->dualPassGlobal);
 
 	static StrAssoc vehPipeMap[] = {
 		{"PS2",     CAR_PS2},
@@ -958,7 +975,7 @@ readIni(int n)
 		c->vehiclePipe = 0;
 	}
 
-	c->dualPassVehicle = readint(cfg.get("SkyGfx", "dualPassVehicle", ""), config->dualPassGlobal);
+	c->dualPassVehicle = readint(cfg.get("SkyGfx", "dualPassVehicle", ""), c->dualPassGlobal);
 	c->leedsShininessMult = readfloat(cfg.get("SkyGfx", "leedsShininessMult", ""), 1.0);
 	c->neoShininessMult = readfloat(cfg.get("SkyGfx", "neoShininessMult", ""), 1.0);
 	c->neoSpecularityMult = readfloat(cfg.get("SkyGfx", "neoSpecularityMult", ""), 1.0);
@@ -976,8 +993,8 @@ readIni(int n)
 		c->doglare = 0;
 	}
 
-	c->ps2ModulateGrass = readint(cfg.get("SkyGfx", "ps2ModulateGrass", ""), config->ps2ModulateGlobal);
-	c->dualPassGrass = readint(cfg.get("SkyGfx", "dualPassGrass", ""), config->dualPassGlobal);
+	c->ps2ModulateGrass = readint(cfg.get("SkyGfx", "ps2ModulateGrass", ""), c->ps2ModulateGlobal);
+	c->dualPassGrass = readint(cfg.get("SkyGfx", "dualPassGrass", ""), c->dualPassGlobal);
 	c->grassAddAmbient = readint(cfg.get("SkyGfx", "grassAddAmbient", ""), 0);
 //	ps2grassFiles = readint(cfg.get("SkyGfx", "ps2grassFiles", ""), 0);
 	c->fixGrassPlacement = readint(cfg.get("SkyGfx", "grassFixPlacement", ""), 0);
@@ -990,8 +1007,8 @@ readIni(int n)
 		{"true",    1},
 		{"",       -1},
 	};
-	c->dualPassDefault = readint(cfg.get("SkyGfx", "dualPassDefault", ""), config->dualPassGlobal);
-	c->dualPassPed = readint(cfg.get("SkyGfx", "dualPassPed", ""), config->dualPassGlobal);
+	c->dualPassDefault = readint(cfg.get("SkyGfx", "dualPassDefault", ""), c->dualPassGlobal);
+	c->dualPassPed = readint(cfg.get("SkyGfx", "dualPassPed", ""), c->dualPassGlobal);
 	c->pedShadows = StrAssoc::get(boolMap, cfg.get("SkyGfx", "pedShadows", "").c_str());
 	c->stencilShadows = StrAssoc::get(boolMap, cfg.get("SkyGfx", "stencilShadows", "").c_str());
 	disableClouds = readint(cfg.get("SkyGfx", "disableClouds", ""), 0);
